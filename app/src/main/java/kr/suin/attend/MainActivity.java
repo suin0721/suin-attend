@@ -365,11 +365,19 @@ public class MainActivity extends Activity {
         tplBtn.setOnClickListener(v -> showTemplates());
         Button kakaoBtn = button("카톡", 0xFFFEE500, 0xFF191919);
         kakaoBtn.setOnClickListener(v -> showKakao());
+        Button workBtn = button("근무", Color.WHITE, INK);
+        workBtn.setOnClickListener(v -> showWork());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         lp.leftMargin = dp(8);
-        studentsBtn.setMinWidth(dp(64));
-        tplBtn.setMinWidth(dp(64));
-        kakaoBtn.setMinWidth(dp(64));
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        lp1.leftMargin = dp(6);
+        lp = lp1;
+        for (Button b : new Button[]{workBtn, studentsBtn, tplBtn, kakaoBtn}) {
+            b.setMinWidth(dp(52));
+            b.setMinimumWidth(dp(52));
+            b.setPadding(dp(10), dp(8), dp(10), dp(8));
+        }
+        top.addView(workBtn, lp);
         top.addView(studentsBtn, lp);
         top.addView(tplBtn, lp);
         top.addView(kakaoBtn, lp);
@@ -1135,6 +1143,45 @@ public class MainActivity extends Activity {
                         .show())
                 .setNegativeButton("닫기", null)
                 .show();
+    }
+
+    // ------------------------------------------------------------------ work hours (웹 출결의 근무 탭을 앱 안에서 연다)
+
+    private static final String WORK_URL = "https://suin0721.github.io/suin-attend-web/#work";
+
+    private void showWork() {
+        android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(BG);
+        box.setFitsSystemWindows(true);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), dp(8), dp(16), dp(4));
+        bar.addView(text("근무 시간", 18, INK, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button close = button("닫기", Color.WHITE, INK);
+        close.setMinWidth(dp(52));
+        close.setMinimumWidth(dp(52));
+        close.setOnClickListener(x -> d.dismiss());
+        bar.addView(close, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
+        box.addView(bar);
+        android.webkit.WebView web = new android.webkit.WebView(this);
+        android.webkit.WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        web.setWebViewClient(new android.webkit.WebViewClient());
+        web.setWebChromeClient(new android.webkit.WebChromeClient());
+        web.loadUrl(WORK_URL);
+        box.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        d.setContentView(box);
+        d.setOnKeyListener((dlg, code, ev) -> {
+            if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP && web.canGoBack()) { web.goBack(); return true; }
+            return false;
+        });
+        d.setOnDismissListener(x -> { web.stopLoading(); web.destroy(); });
+        d.show();
+        if (!sp.getBoolean("workSeen", false)) { sp.edit().putBoolean("workSeen", true).apply(); toast("처음 한 번은 출결 계정으로 로그인해 주세요. 다음부터는 바로 열려요"); }
     }
 
     // ------------------------------------------------------------------ templates
