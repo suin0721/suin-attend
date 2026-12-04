@@ -3,6 +3,7 @@ package kr.suin.attend;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.app.PendingIntent;
 import android.app.TimePickerDialog;
 import android.content.BroadcastReceiver;
@@ -396,7 +397,13 @@ public class MainActivity extends Activity {
         next.setOnClickListener(v -> { day.add(Calendar.DAY_OF_MONTH, 1); render(); });
         dateTv = text("", 19, INK, true);
         dateTv.setGravity(Gravity.CENTER);
-        dateTv.setOnClickListener(v -> { Calendar now = Calendar.getInstance(); day.setTimeInMillis(now.getTimeInMillis()); render(); });
+        // 날짜를 누르면 달력에서 고르기 (가운데 버튼 = 오늘로)
+        dateTv.setOnClickListener(v -> {
+            DatePickerDialog dp = new DatePickerDialog(this, (picker, y, m, d) -> { day.set(y, m, d); render(); },
+                    day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH));
+            dp.setButton(DatePickerDialog.BUTTON_NEUTRAL, "오늘로", (dlg, w) -> { day.setTimeInMillis(Calendar.getInstance().getTimeInMillis()); render(); });
+            dp.show();
+        });
         dateBar.addView(prev, new LinearLayout.LayoutParams(dp(52), dp(44)));
         dateBar.addView(dateTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         dateBar.addView(next, new LinearLayout.LayoutParams(dp(52), dp(44)));
@@ -597,7 +604,7 @@ public class MainActivity extends Activity {
         attachDay();
         String[] week = {"일", "월", "화", "수", "목", "금", "토"};
         dateTv.setText((day.get(Calendar.MONTH) + 1) + "월 " + day.get(Calendar.DAY_OF_MONTH) + "일 ("
-                + week[day.get(Calendar.DAY_OF_WEEK) - 1] + ")" + (isToday() ? "  오늘" : ""));
+                + week[day.get(Calendar.DAY_OF_WEEK) - 1] + ") ▾" + (isToday() ? "  오늘" : ""));
 
         List<JSONObject> all = new ArrayList<>();
         String dow = String.valueOf(day.get(Calendar.DAY_OF_WEEK) - 1);   // 0=일 … 6=토
