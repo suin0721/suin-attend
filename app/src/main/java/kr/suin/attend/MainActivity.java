@@ -472,6 +472,33 @@ public class MainActivity extends Activity {
         if (!up.isEmpty()) Cloud.root().child("students").updateChildren(up);
     }
 
+    /** 고른 날짜 기준 명단: 예약된 반 변경을 그날 기준으로 미리 반영 */
+    private List<JSONObject> studentsOn(String dk) {
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : students()) {
+            JSONObject n = o.optJSONObject("next");
+            boolean pending = o.optBoolean("pending", false);
+            if (n != null && !n.optString("date", "").isEmpty() && n.optString("date").compareTo(dk) <= 0) {
+                if (n.optBoolean("leave", false)) continue;
+                try {
+                    if (n.has("cls")) o.put("cls", n.optString("cls"));
+                    if (n.has("school")) o.put("school", n.optString("school"));
+                    if (n.has("grade")) o.put("grade", n.optString("grade"));
+                } catch (JSONException ignored) { }
+                pending = false;
+            }
+            if (pending) continue;
+            String left = o.optString("left", "");
+            if (!left.isEmpty() && left.compareTo(dk) <= 0) continue;
+            out.add(o);
+        }
+        Collections.sort(out, (x, y) -> {
+            int c = classKey(x).compareTo(classKey(y));
+            return c != 0 ? c : x.optString("name").compareTo(y.optString("name"));
+        });
+        return out;
+    }
+
     /** 지금 수업 중인 학생만 (개강 전 새 학생·수업이 끝난 학생 빼고) */
     private List<JSONObject> activeStudents() {
         List<JSONObject> out = new ArrayList<>();
@@ -574,7 +601,7 @@ public class MainActivity extends Activity {
 
         List<JSONObject> all = new ArrayList<>();
         String dow = String.valueOf(day.get(Calendar.DAY_OF_WEEK) - 1);   // 0=일 … 6=토
-        for (JSONObject o : activeStudents()) {
+        for (JSONObject o : studentsOn(dayKey(day))) {
             String ds = o.optString("days", "");
             if (ds.isEmpty() || ds.contains(dow)) all.add(o);   // days = 등원하는 요일만 (예: "6" = 토요일만)
         }
