@@ -1009,7 +1009,7 @@ public class MainActivity extends Activity {
                     String nxs = "";
                     if (nx != null && nx.optString("date").length() == 10) {
                         String md = Integer.parseInt(nx.optString("date").substring(5, 7)) + "/" + Integer.parseInt(nx.optString("date").substring(8));
-                        nxs = nx.optBoolean("leave", false) ? "\n→ " + md + "까지 수업" : "\n→ " + md + "부터 [" + nx.optString("cls") + "]";
+                        nxs = nx.optBoolean("leave", false) ? "\n→ " + md + "부터 목록에서 빠짐" : "\n→ " + md + "부터 [" + nx.optString("cls") + "]";
                     }
                     TextView t = text(tag + (c2.isEmpty() ? "" : "[" + c2 + "] ") + s.optString("name") + (info.isEmpty() ? "" : "  (" + info + ")")
                             + "\n학부모 " + prettyPhone(s.optString("phone"))
