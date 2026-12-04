@@ -572,7 +572,12 @@ public class MainActivity extends Activity {
         dateTv.setText((day.get(Calendar.MONTH) + 1) + "월 " + day.get(Calendar.DAY_OF_MONTH) + "일 ("
                 + week[day.get(Calendar.DAY_OF_WEEK) - 1] + ")" + (isToday() ? "  오늘" : ""));
 
-        List<JSONObject> all = activeStudents();
+        List<JSONObject> all = new ArrayList<>();
+        String dow = String.valueOf(day.get(Calendar.DAY_OF_WEEK) - 1);   // 0=일 … 6=토
+        for (JSONObject o : activeStudents()) {
+            String ds = o.optString("days", "");
+            if (ds.isEmpty() || ds.contains(dow)) all.add(o);   // days = 등원하는 요일만 (예: "6" = 토요일만)
+        }
         JSONObject rec = record();
         int nIn = 0, nOut = 0;
         listBox.removeAllViews();
@@ -1004,6 +1009,13 @@ public class MainActivity extends Activity {
                     String sp2 = s.optString("studentPhone", "");
                     String ph2 = s.optString("phone2", "");
                     String c2 = s.optString("cls", "").trim();
+                    String ds = s.optString("days", "");
+                    if (!ds.isEmpty()) {
+                        String[] wk = {"일", "월", "화", "수", "목", "금", "토"};
+                        StringBuilder b = new StringBuilder();
+                        for (char ch : ds.toCharArray()) if (ch >= '0' && ch <= '6') b.append(b.length() > 0 ? "·" : "").append(wk[ch - '0']);
+                        info = (info + " " + b + "요일만 등원").trim();
+                    }
                     String tag = s.has("left") ? "(수업 끝남) " : s.optBoolean("pending", false) ? "(개강 전) " : "";
                     JSONObject nx = s.optJSONObject("next");
                     String nxs = "";
