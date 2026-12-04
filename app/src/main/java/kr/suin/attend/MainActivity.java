@@ -188,6 +188,7 @@ public class MainActivity extends Activity {
                 studentsLoaded = true;
                 loadError = null;
                 if (first && studentCache.isEmpty()) migrateLocalData(false);
+                applyDue();
                 render();
             }
             @Override public void onCancelled(DatabaseError e) {
@@ -449,6 +450,35 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    /** 반 바꾸기 예약(next = {date, cls, school, grade} 또는 {date, leave:true})이 날짜가 되면 반영 */
+    private void applyDue() {
+        String t = dayKey(Calendar.getInstance());
+        Map<String, Object> up = new HashMap<>();
+        for (JSONObject o : studentCache) {
+            JSONObject n = o.optJSONObject("next");
+            if (n == null) continue;
+            String d = n.optString("date", "");
+            if (d.isEmpty() || d.compareTo(t) > 0) continue;
+            String id = o.optString("id");
+            if (n.optBoolean("leave", false)) { up.put(id + "/left", d); up.put(id + "/cls", ""); }
+            else {
+                if (n.has("cls")) up.put(id + "/cls", n.optString("cls"));
+                if (n.has("school")) up.put(id + "/school", n.optString("school"));
+                if (n.has("grade")) up.put(id + "/grade", n.optString("grade"));
+                up.put(id + "/pending", null);
+            }
+            up.put(id + "/next", null);
+        }
+        if (!up.isEmpty()) Cloud.root().child("students").updateChildren(up);
+    }
+
+    /** 지금 수업 중인 학생만 (개강 전 새 학생·수업이 끝난 학생 빼고) */
+    private List<JSONObject> activeStudents() {
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : students()) if (!o.has("left") && !o.optBoolean("pending", false)) out.add(o);
+        return out;
+    }
+
     /** 바뀐 학생만 Firebase 에 쓰고, 목록에서 빠진 학생은 지운다 */
     private void saveStudents(List<JSONObject> list) {
         Map<String, Object> up = new HashMap<>();
@@ -542,7 +572,7 @@ public class MainActivity extends Activity {
         dateTv.setText((day.get(Calendar.MONTH) + 1) + "월 " + day.get(Calendar.DAY_OF_MONTH) + "일 ("
                 + week[day.get(Calendar.DAY_OF_WEEK) - 1] + ")" + (isToday() ? "  오늘" : ""));
 
-        List<JSONObject> all = students();
+        List<JSONObject> all = activeStudents();
         JSONObject rec = record();
         int nIn = 0, nOut = 0;
         listBox.removeAllViews();
@@ -968,14 +998,23 @@ public class MainActivity extends Activity {
             public void run() {
                 listV.removeAllViews();
                 List<JSONObject> list = students();
-                listV.addView(text("학생 " + list.size() + "명 (눌러서 수정)", 13, MUTED, false));
+                listV.addView(text("학생 " + activeStudents().size() + "명 (눌러서 수정)", 13, MUTED, false));
                 for (JSONObject s : list) {
                     String info = schoolInfo(s);
                     String sp2 = s.optString("studentPhone", "");
+                    String ph2 = s.optString("phone2", "");
                     String c2 = s.optString("cls", "").trim();
-                    TextView t = text((c2.isEmpty() ? "" : "[" + c2 + "] ") + s.optString("name") + (info.isEmpty() ? "" : "  (" + info + ")")
+                    String tag = s.has("left") ? "(수업 끝남) " : s.optBoolean("pending", false) ? "(개강 전) " : "";
+                    JSONObject nx = s.optJSONObject("next");
+                    String nxs = "";
+                    if (nx != null && nx.optString("date").length() == 10) {
+                        String md = Integer.parseInt(nx.optString("date").substring(5, 7)) + "/" + Integer.parseInt(nx.optString("date").substring(8));
+                        nxs = nx.optBoolean("leave", false) ? "\n→ " + md + "까지 수업" : "\n→ " + md + "부터 [" + nx.optString("cls") + "]";
+                    }
+                    TextView t = text(tag + (c2.isEmpty() ? "" : "[" + c2 + "] ") + s.optString("name") + (info.isEmpty() ? "" : "  (" + info + ")")
                             + "\n학부모 " + prettyPhone(s.optString("phone"))
-                            + (sp2.isEmpty() ? "" : "   학생 " + prettyPhone(sp2)), 15, INK, false);
+                            + (ph2.isEmpty() ? "" : "   학부모2 " + prettyPhone(ph2))
+                            + (sp2.isEmpty() ? "" : "   학생 " + prettyPhone(sp2)) + nxs, 15, INK, false);
                     t.setPadding(0, dp(10), 0, dp(10));
                     final Runnable self = this;
                     t.setOnClickListener(x -> editStudent(s, self));
