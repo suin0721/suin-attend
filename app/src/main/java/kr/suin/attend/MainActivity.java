@@ -462,6 +462,12 @@ public class MainActivity extends Activity {
         String t = dayKey(Calendar.getInstance());
         Map<String, Object> up = new HashMap<>();
         for (JSONObject o : studentCache) {
+            String la = o.optString("leaveAt", "");
+            if (!la.isEmpty() && la.compareTo(t) <= 0) {
+                String lid = o.optString("id");
+                up.put(lid + "/left", la); up.put(lid + "/cls", ""); up.put(lid + "/leaveAt", null); up.put(lid + "/next", null); up.put(lid + "/pending", null);
+                continue;
+            }
             JSONObject n = o.optJSONObject("next");
             if (n == null) continue;
             String d = n.optString("date", "");
@@ -497,6 +503,8 @@ public class MainActivity extends Activity {
             if (pending) continue;
             String left = o.optString("left", "");
             if (!left.isEmpty() && left.compareTo(dk) <= 0) continue;
+            String la = o.optString("leaveAt", "");
+            if (!la.isEmpty() && la.compareTo(dk) <= 0) continue;
             out.add(o);
         }
         Collections.sort(out, (x, y) -> {
@@ -1134,6 +1142,8 @@ public class MainActivity extends Activity {
                         String md = Integer.parseInt(nx.optString("date").substring(5, 7)) + "/" + Integer.parseInt(nx.optString("date").substring(8));
                         nxs = nx.optBoolean("leave", false) ? "\n→ " + md + "부터 목록에서 빠짐" : "\n→ " + md + "부터 [" + nx.optString("cls") + "]";
                     }
+                    String la = s.optString("leaveAt", "");
+                    if (la.length() == 10) nxs += "\n→ " + Integer.parseInt(la.substring(5, 7)) + "/" + Integer.parseInt(la.substring(8)) + "부터 목록에서 빠짐";
                     TextView t = text(tag + (c2.isEmpty() ? "" : "[" + c2 + "] ") + s.optString("name") + (info.isEmpty() ? "" : "  (" + info + ")")
                             + "\n학부모 " + prettyPhone(s.optString("phone"))
                             + (ph2.isEmpty() ? "" : "   학부모2 " + prettyPhone(ph2))
