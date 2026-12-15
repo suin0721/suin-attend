@@ -989,6 +989,82 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ------------------------------------------------------------------ contacts (.vcf 한번에 저장)
+
+    /** 수업이 끝난 학생은 빼고, 개강 전 학생은 들어갈 반 이름으로 */
+    private List<JSONObject> contactRows() {
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : students()) {
+            if (o.has("left")) continue;
+            String c = o.optString("cls", "").trim();
+            JSONObject n = o.optJSONObject("next");
+            if (c.isEmpty() && n != null && !n.optBoolean("leave", false)) c = n.optString("cls", "").trim();
+            try { o.put("cls", c); } catch (JSONException ignored) { }
+            out.add(o);
+        }
+        return out;
+    }
+
+    private void pickContactsClass() {
+        List<String> cls = classNames(contactRows());
+        Collections.sort(cls);
+        final String[] items = new String[cls.size() + 1];
+        items[0] = "전체 반";
+        for (int i = 0; i < cls.size(); i++) items[i + 1] = cls.get(i);
+        new AlertDialog.Builder(this).setTitle("어느 반 연락처를 저장할까요?")
+                .setItems(items, (d, w) -> saveContacts(w == 0 ? "" : items[w]))
+                .setNegativeButton("취소", null).show();
+    }
+
+    private static String vEsc(String t) {
+        return t.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;");
+    }
+
+    private static void vCard(StringBuilder b, String fn, String tel, String note) {
+        b.append("BEGIN:VCARD\r\nVERSION:3.0\r\n")
+                .append("N;CHARSET=UTF-8:").append(vEsc(fn)).append(";;;;\r\n")
+                .append("FN;CHARSET=UTF-8:").append(vEsc(fn)).append("\r\n")
+                .append("ORG;CHARSET=UTF-8:온율 덕소관\r\n")
+                .append("TEL;TYPE=CELL:").append(prettyPhone(tel)).append("\r\n")
+                .append("NOTE;CHARSET=UTF-8:").append(vEsc(note)).append("\r\n")
+                .append("END:VCARD\r\n");
+    }
+
+    private void saveContacts(String only) {
+        StringBuilder b = new StringBuilder();
+        int n = 0, people = 0;
+        for (JSONObject s : contactRows()) {
+            String c = s.optString("cls", "");
+            if (!only.isEmpty() && !only.equals(c)) continue;
+            people++;
+            String name = s.optString("name"), tag = c.isEmpty() ? "" : " (" + c + ")";
+            String st = s.optString("studentPhone", ""), mo = s.optString("phone", ""), fa = s.optString("phone2", "");
+            if (!st.isEmpty()) { vCard(b, name + " 학생" + tag, st, name + " 학생"); n++; }
+            if (!mo.isEmpty()) { vCard(b, name + " 어머님" + tag, mo, name + " 학부모 (어머님)"); n++; }
+            if (!fa.isEmpty()) { vCard(b, name + " 아버님" + tag, fa, name + " 학부모 (아버님)"); n++; }
+        }
+        if (n == 0) { toast("저장할 번호가 없어요"); return; }
+        if (Build.VERSION.SDK_INT < 29) { toast("이 폰에서는 웹 출결(학생 탭)에서 연락처 파일을 받아 주세요"); return; }
+        try {
+            String day = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.KOREA).format(Calendar.getInstance().getTime());
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "온율연락처_" + (only.isEmpty() ? "전체" : only.replace(" ", "")) + "_" + day + ".vcf");
+            cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/x-vcard");
+            Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new java.io.IOException("no uri");
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                os.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            Intent it = new Intent(Intent.ACTION_VIEW);
+            it.setDataAndType(uri, "text/x-vcard");
+            it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            toast("학생 " + people + "명 · 번호 " + n + "개. 연락처 앱에서 '가져오기'를 누르세요 (다운로드 폴더에도 저장됨)");
+            startActivity(Intent.createChooser(it, "연락처에 저장"));
+        } catch (Exception e) {
+            toast("파일을 만들지 못했어요: " + e.getMessage());
+        }
+    }
+
     // ------------------------------------------------------------------ students
 
     private EditText input(String hint, int type) {
@@ -1030,7 +1106,8 @@ public class MainActivity extends Activity {
 
         ScrollView sc = new ScrollView(this);
         sc.addView(v);
-        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("학생 관리").setView(sc).setPositiveButton("닫기", null).create();
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("학생 관리").setView(sc).setPositiveButton("닫기", null)
+                .setNeutralButton("연락처 저장", (d, w) -> pickContactsClass()).create();
 
         Runnable refresh = new Runnable() {
             @Override
